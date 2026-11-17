@@ -11,6 +11,11 @@ import ibrahima.dickoya.sendme.entity.User;
 import ibrahima.dickoya.sendme.enums.Role;
 import ibrahima.dickoya.sendme.enums.TransactionStatus;
 import ibrahima.dickoya.sendme.exception.ResourceNotFoundException;
+import ibrahima.dickoya.sendme.repository.BeneficiaryChannelRepository;
+import ibrahima.dickoya.sendme.repository.BeneficiaryRepository;
+import ibrahima.dickoya.sendme.repository.LoginHistoryRepository;
+import ibrahima.dickoya.sendme.repository.NotificationRepository;
+import ibrahima.dickoya.sendme.repository.ReferralCouponRepository;
 import ibrahima.dickoya.sendme.repository.TransactionRepository;
 import ibrahima.dickoya.sendme.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -69,6 +74,13 @@ public class AdminService {
          */
         private final EmailService emailService;
         private final AuditService auditService;
+
+        /** Repositories utilisés pour la suppression complète d'un compte. */
+        private final BeneficiaryRepository beneficiaryRepository;
+        private final BeneficiaryChannelRepository beneficiaryChannelRepository;
+        private final NotificationRepository notificationRepository;
+        private final ReferralCouponRepository referralCouponRepository;
+        private final LoginHistoryRepository loginHistoryRepository;
 
         /**
          * Génère le tableau de bord complet avec toutes les statistiques.
@@ -268,6 +280,69 @@ public class AdminService {
                                 "Rôle modifié vers " + newRole + " : " + user.getEmail());
 
                 return toUserResponse(user);
+        }
+
+        /**
+         * Supprime définitivement un utilisateur et toutes ses données liées.
+         *
+         * Les clés étrangères étant en RESTRICT, la suppression se fait dans
+         * l'ordre des dépendances :
+         * coupons de parrainage → notifications → transactions →
+         * canaux des bénéficiaires → bénéficiaires → historique de connexion
+         * → détachement des filleuls (referred_by_id) → utilisateur.
+         *
+         * Sécurités :
+         * - un admin ne peut pas supprimer son propre compte ;
+         * - impossible de supprimer le dernier administrateur de la plateforme.
+         *
+         * @param userId            identifiant de l'utilisateur à supprimer
+         * @param currentAdminEmail email de l'administrateur connecté
+         */
+        @Transactional
+        public void deleteUser(Long userId, String currentAdminEmail) {
+                User user = userRepository.findById(userId)
+                                .orElseThrow(() -> new ResourceNotFoundException(
+                                                "Utilisateur non trouvé : " + userId));
+
+                if (currentAdminEmail != null && currentAdminEmail.equalsIgnoreCase(user.getEmail())) {
+                        throw new IllegalArgumentException(
+                                        "Vous ne pouvez pas supprimer votre propre compte.");
+                }
+
+                if (user.getRole() == Role.ROLE_ADMIN
+                                && userRepository.countByRole(Role.ROLE_ADMIN) <= 1) {
+                        throw new IllegalArgumentException(
+                                        "Impossible de supprimer le dernier administrateur de la plateforme.");
+                }
+
+                String email = user.getEmail();
+                String fullName = user.getFirstName() + " " + user.getLastName();
+
+                // 1. Données référençant l'utilisateur ou ses transactions
+                referralCouponRepository.deleteAllByUserId(userId);
+                notificationRepository.deleteAllByUserId(userId);
+
+                // 2. Transactions (envoyées ou liées à ses bénéficiaires)
+                transactionRepository.deleteAllByUserId(userId);
+
+                // 3. Bénéficiaires et leurs canaux
+                beneficiaryChannelRepository.deleteAllByUserId(userId);
+                beneficiaryRepository.deleteAllByUserId(userId);
+
+                // 4. Historique de connexion
+                loginHistoryRepository.deleteAllByUserId(userId);
+
+                // 5. Détacher les filleuls (FK users.referred_by_id)
+                userRepository.clearReferralsByUserId(userId);
+
+                // 6. Suppression du compte
+                userRepository.deleteUserById(userId);
+
+                log.info("[ADMIN] Utilisateur supprimé : {} (id={})", email, userId);
+
+                auditService.logEvent("ADMIN", "USER_DELETE", email, userId,
+                                "SUCCESS",
+                                "Compte supprimé : " + email + " (" + fullName + ")");
         }
 
         /**

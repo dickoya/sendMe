@@ -45,4 +45,16 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.user.id = :userId AND n.isRead = false")
     int markAllAsReadByUserId(@Param("userId") Long userId);
+
+    /**
+     * Supprime les notifications d'un utilisateur ainsi que celles liées
+     * à ses transactions (envoyées par lui ou reçues par ses bénéficiaires).
+     * Utilisé lors de la suppression d'un compte par un administrateur.
+     */
+    @Modifying
+    @Query(value = "DELETE FROM notifications WHERE user_id = :userId " +
+                   "OR transaction_id IN (SELECT id FROM transactions WHERE sender_id = :userId " +
+                   "OR beneficiary_id IN (SELECT id FROM beneficiaries WHERE user_id = :userId))",
+           nativeQuery = true)
+    int deleteAllByUserId(@Param("userId") Long userId);
 }

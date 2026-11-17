@@ -70,6 +70,14 @@ export const adminService = {
     },
 
     /**
+     * Supprime définitivement un utilisateur et toutes ses données liées.
+     * DELETE /api/admin/users/{id}
+     */
+    async deleteUser(id: number): Promise<void> {
+        await api.delete(`/admin/users/${id}`);
+    },
+
+    /**
      * Modifie le rôle d'un utilisateur (ROLE_USER / ROLE_ADMIN).
      * PUT /api/admin/users/{id}/role
      */

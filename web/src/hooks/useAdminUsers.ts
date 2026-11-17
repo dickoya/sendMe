@@ -91,6 +91,14 @@ export function useAdminUsers(size = 20) {
         return updated;
     };
 
+    /**
+     * Supprime définitivement un utilisateur et le retire de la liste locale.
+     */
+    const deleteUser = async (id: number) => {
+        await adminService.deleteUser(id);
+        setUsers((prev) => prev.filter((u) => u.id !== id));
+    };
+
     return {
         users,
         page,
@@ -103,5 +111,6 @@ export function useAdminUsers(size = 20) {
         toggleStatus,
         batchToggle,
         updateRole,
+        deleteUser,
     };
 }

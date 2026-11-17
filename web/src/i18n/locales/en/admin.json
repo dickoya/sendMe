@@ -91,14 +91,17 @@
       "exportCSV": "Export to CSV",
       "clearSelection": "Clear selection",
       "promote": "Make admin",
-      "demote": "Remove admin"
+      "demote": "Remove admin",
+      "delete": "Delete",
+      "cannotDeleteSelf": "You cannot delete your own account"
     },
     "toasts": {
       "suspended": "{{name}}'s account has been suspended",
       "reactivated": "{{name}}'s account has been reactivated",
       "exported": "CSV export successful",
       "promoted": "{{name}} is now an administrator",
-      "demoted": "{{name}} is no longer an administrator"
+      "demoted": "{{name}} is no longer an administrator",
+      "deleted": "{{name}}'s account has been permanently deleted"
     },
     "confirm": {
       "suspendTitle": "Confirm suspension",
@@ -108,7 +111,9 @@
       "promoteTitle": "Confirm promotion",
       "promoteMessage": "Are you sure you want to give the administrator role to {{name}}?",
       "demoteTitle": "Confirm demotion",
-      "demoteMessage": "Are you sure you want to remove the administrator role from {{name}}?"
+      "demoteMessage": "Are you sure you want to remove the administrator role from {{name}}?",
+      "deleteTitle": "Confirm deletion",
+      "deleteMessage": "Are you sure you want to permanently delete {{name}}'s account? All related data (beneficiaries, transactions, notifications, coupons) will also be deleted. This action cannot be undone."
     },
     "filters": {
       "searchPlaceholder": "Search by name or email...",

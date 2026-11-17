@@ -91,14 +91,17 @@
       "exportCSV": "Exporter en CSV",
       "clearSelection": "Effacer la sélection",
       "promote": "Promouvoir admin",
-      "demote": "Retirer admin"
+      "demote": "Retirer admin",
+      "delete": "Supprimer",
+      "cannotDeleteSelf": "Vous ne pouvez pas supprimer votre propre compte"
     },
     "toasts": {
       "suspended": "Compte de {{name}} suspendu",
       "reactivated": "Compte de {{name}} réactivé",
       "exported": "Export CSV réussi",
       "promoted": "{{name}} est maintenant administrateur",
-      "demoted": "{{name}} n'est plus administrateur"
+      "demoted": "{{name}} n'est plus administrateur",
+      "deleted": "Compte de {{name}} supprimé définitivement"
     },
     "confirm": {
       "suspendTitle": "Confirmer la suspension",
@@ -108,7 +111,9 @@
       "promoteTitle": "Confirmer la promotion",
       "promoteMessage": "Voulez-vous vraiment donner le rôle administrateur à {{name}} ?",
       "demoteTitle": "Confirmer la rétrogradation",
-      "demoteMessage": "Voulez-vous vraiment retirer le rôle administrateur à {{name}} ?"
+      "demoteMessage": "Voulez-vous vraiment retirer le rôle administrateur à {{name}} ?",
+      "deleteTitle": "Confirmer la suppression",
+      "deleteMessage": "Voulez-vous vraiment supprimer définitivement le compte de {{name}} ? Toutes ses données liées (bénéficiaires, transactions, notifications, coupons) seront également supprimées. Cette action est irréversible."
     },
     "filters": {
       "searchPlaceholder": "Rechercher par nom ou email...",

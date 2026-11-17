@@ -4,6 +4,7 @@ import ibrahima.dickoya.sendme.entity.Transaction;
 import ibrahima.dickoya.sendme.enums.TransactionStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -197,5 +198,16 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
                      ORDER BY CAST(t.created_at AS DATE) ASC
                      """, nativeQuery = true)
        List<Object[]> getSuccessRateByDay(@Param("since") LocalDateTime since);
+
+       /**
+        * Supprime toutes les transactions liées à un utilisateur :
+        * celles qu'il a envoyées ET celles dont il possède le bénéficiaire.
+        * Utilisé lors de la suppression d'un compte par un administrateur.
+        */
+       @Modifying
+       @Query(value = "DELETE FROM transactions WHERE sender_id = :userId " +
+                      "OR beneficiary_id IN (SELECT id FROM beneficiaries WHERE user_id = :userId)",
+              nativeQuery = true)
+       int deleteAllByUserId(@Param("userId") Long userId);
 
 }

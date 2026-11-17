@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,6 +45,7 @@ import java.util.Map;
  * GET /api/admin/users → liste paginée des utilisateurs
  * GET /api/admin/users/{id} → détail d'un utilisateur
  * PUT /api/admin/users/{id}/toggle → activer/désactiver un compte
+ * DELETE /api/admin/users/{id} → supprimer définitivement un compte
  * GET /api/admin/transactions → toutes les transactions
  * GET /api/admin/transactions/status → transactions par statut
  * PUT /api/admin/config/fees → modifier le taux de commission
@@ -251,6 +253,36 @@ public class AdminController {
                                 : "Rôle administrateur retiré";
 
                 return ResponseEntity.ok(ApiResponse.success(message, user));
+        }
+
+        /**
+         * Supprime définitivement un utilisateur et toutes ses données liées
+         * (bénéficiaires, canaux, transactions, notifications, coupons de
+         * parrainage, historique de connexion).
+         *
+         * Sécurités :
+         * - un administrateur ne peut pas supprimer son propre compte ;
+         * - impossible de supprimer le dernier administrateur de la plateforme.
+         *
+         * DELETE /api/admin/users/{id}
+         *
+         * @param id             identifiant de l'utilisateur à supprimer
+         * @param authentication administrateur connecté (pour l'audit)
+         * @return 200 OK si la suppression a réussi
+         */
+        @DeleteMapping("/users/{id}")
+        @PreAuthorize("hasRole('ADMIN')")
+        @Operation(summary = "Supprimer un utilisateur",
+                        description = "Supprime définitivement un compte et toutes ses données liées. "
+                                        + "Impossible de supprimer son propre compte ou le dernier administrateur.")
+        public ResponseEntity<ApiResponse<Void>> deleteUser(
+                        @PathVariable Long id,
+                        Authentication authentication) {
+
+                String adminEmail = authentication != null ? authentication.getName() : null;
+                adminService.deleteUser(id, adminEmail);
+
+                return ResponseEntity.ok(ApiResponse.success("Utilisateur supprimé", null));
         }
 
         /**

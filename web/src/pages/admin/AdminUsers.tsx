@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, CheckSquare, Square } from 'lucide-react';
+import { Download, CheckSquare, Square, Trash2 } from 'lucide-react';
 
 import Card from '@/components/ui/Card';
 import Spinner from '@/components/ui/Spinner';
@@ -9,6 +9,7 @@ import Pagination from '@/components/ui/Pagination';
 import UserFilters from '@/components/admin/UserFilters';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useAdminUsers } from '@/hooks/useAdminUsers';
+import { useAuth } from '@/store/auth/authContext';
 import { useToast } from '@/store/notification/toastContext';
 import { getErrorMessage } from '@/lib/utils';
 import { exportCSV } from '@/utils/exportCSV';
@@ -19,18 +20,22 @@ import type { Role, UserResponse } from '@/types';
  * - Filtres avancés (recherche, statut, dates, tri)
  * - Checkboxes pour sélection multiple
  * - Actions en masse (suspendre/réactiver)
+ * - Suppression définitive d'un compte
  * - Export CSV
  */
 function AdminUsers() {
     const { t } = useTranslation('admin');
     const { t: tCommon } = useTranslation('common');
-    const { users, page, totalPages, setPage, filters, setFilters, isLoading, error, toggleStatus, batchToggle, updateRole } = useAdminUsers();
+    const { users, page, totalPages, setPage, filters, setFilters, isLoading, error, toggleStatus, batchToggle, updateRole, deleteUser } = useAdminUsers();
+    const { user: currentUser } = useAuth();
     const { showToast } = useToast();
 
     const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
     const [confirmBatch, setConfirmBatch] = useState<{ ids: number[]; active: boolean } | null>(null);
     const [confirmRole, setConfirmRole] = useState<{ id: number; name: string; newRole: Role } | null>(null);
     const [roleUpdating, setRoleUpdating] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
+    const [deleting, setDeleting] = useState(false);
 
     const handleToggle = async (id: number) => {
         try {
@@ -106,6 +111,27 @@ function AdminUsers() {
             setConfirmRole(null);
         } finally {
             setRoleUpdating(false);
+        }
+    };
+
+    // Suppression définitive d'un utilisateur
+    const confirmDeleteAction = async () => {
+        if (!confirmDelete) return;
+        setDeleting(true);
+        try {
+            await deleteUser(confirmDelete.id);
+            showToast(t('users.toasts.deleted', { name: confirmDelete.name }), 'success');
+            setSelectedIds((prev) => {
+                const next = new Set(prev);
+                next.delete(confirmDelete.id);
+                return next;
+            });
+            setConfirmDelete(null);
+        } catch (err) {
+            showToast(getErrorMessage(err), 'error');
+            setConfirmDelete(null);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -269,6 +295,24 @@ function AdminUsers() {
                                                 >
                                                     {user.isActive ? t('users.buttons.suspend') : t('users.buttons.reactivate')}
                                                 </button>
+                                                <button
+                                                    onClick={() =>
+                                                        setConfirmDelete({
+                                                            id: user.id,
+                                                            name: `${user.firstName} ${user.lastName}`,
+                                                        })
+                                                    }
+                                                    disabled={currentUser?.email === user.email}
+                                                    title={
+                                                        currentUser?.email === user.email
+                                                            ? t('users.buttons.cannotDeleteSelf')
+                                                            : undefined
+                                                    }
+                                                    className="flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600 hover:bg-danger-50 hover:text-danger-600 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-danger-900/20 dark:hover:text-danger-400"
+                                                >
+                                                    <Trash2 size={13} />
+                                                    {t('users.buttons.delete')}
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -320,6 +364,20 @@ function AdminUsers() {
                 }
                 variant="primary"
                 isLoading={roleUpdating}
+            />
+
+            {/* Confirmation pour suppression définitive */}
+            <ConfirmDialog
+                isOpen={!!confirmDelete}
+                onClose={() => {
+                    if (!deleting) setConfirmDelete(null);
+                }}
+                onConfirm={confirmDeleteAction}
+                title={t('users.confirm.deleteTitle')}
+                message={t('users.confirm.deleteMessage', { name: confirmDelete?.name })}
+                confirmLabel={t('users.buttons.delete')}
+                variant="danger"
+                isLoading={deleting}
             />
 
         </Card>

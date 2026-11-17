@@ -12,6 +12,11 @@ import ibrahima.dickoya.sendme.enums.ChannelType;
 import ibrahima.dickoya.sendme.enums.Role;
 import ibrahima.dickoya.sendme.enums.TransactionStatus;
 import ibrahima.dickoya.sendme.exception.ResourceNotFoundException;
+import ibrahima.dickoya.sendme.repository.BeneficiaryChannelRepository;
+import ibrahima.dickoya.sendme.repository.BeneficiaryRepository;
+import ibrahima.dickoya.sendme.repository.LoginHistoryRepository;
+import ibrahima.dickoya.sendme.repository.NotificationRepository;
+import ibrahima.dickoya.sendme.repository.ReferralCouponRepository;
 import ibrahima.dickoya.sendme.repository.TransactionRepository;
 import ibrahima.dickoya.sendme.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +25,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -58,6 +64,24 @@ class AdminServiceTest {
 
     @Mock
     private EmailService emailService;
+
+    @Mock
+    private AuditService auditService;
+
+    @Mock
+    private BeneficiaryRepository beneficiaryRepository;
+
+    @Mock
+    private BeneficiaryChannelRepository beneficiaryChannelRepository;
+
+    @Mock
+    private NotificationRepository notificationRepository;
+
+    @Mock
+    private ReferralCouponRepository referralCouponRepository;
+
+    @Mock
+    private LoginHistoryRepository loginHistoryRepository;
 
     @InjectMocks
     private AdminService adminService;
@@ -419,6 +443,74 @@ class AdminServiceTest {
             assertThat(result.get(0).getCompleted()).isEqualTo(8L);
             assertThat(result.get(0).getFailed()).isEqualTo(2L);
             assertThat(result.get(0).getSuccessRate()).isEqualTo(80.0);
+        }
+    }
+
+    @Nested
+    @DisplayName("Tests de deleteUser")
+    class DeleteUserTests {
+
+        @Test
+        @DisplayName("deleteUser - Doit supprimer toutes les données liées puis l'utilisateur")
+        void deleteUser_ShouldDeleteAllLinkedData() {
+            // Arrange
+            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+            // Act
+            adminService.deleteUser(1L, "admin@sendme.com");
+
+            // Assert — ordre imposé par les FK (RESTRICT)
+            InOrder inOrder = inOrder(referralCouponRepository, notificationRepository,
+                    transactionRepository, beneficiaryChannelRepository, beneficiaryRepository,
+                    loginHistoryRepository, userRepository);
+            inOrder.verify(referralCouponRepository).deleteAllByUserId(1L);
+            inOrder.verify(notificationRepository).deleteAllByUserId(1L);
+            inOrder.verify(transactionRepository).deleteAllByUserId(1L);
+            inOrder.verify(beneficiaryChannelRepository).deleteAllByUserId(1L);
+            inOrder.verify(beneficiaryRepository).deleteAllByUserId(1L);
+            inOrder.verify(loginHistoryRepository).deleteAllByUserId(1L);
+            inOrder.verify(userRepository).clearReferralsByUserId(1L);
+            inOrder.verify(userRepository).deleteUserById(1L);
+
+            verify(auditService).logEvent(eq("ADMIN"), eq("USER_DELETE"), eq("jean@sendme.com"),
+                    eq(1L), eq("SUCCESS"), contains("Compte supprimé"));
+        }
+
+        @Test
+        @DisplayName("deleteUser - Doit refuser la suppression de son propre compte")
+        void deleteUser_ShouldRejectSelfDeletion() {
+            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+            assertThatThrownBy(() -> adminService.deleteUser(1L, "jean@sendme.com"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("propre compte");
+
+            verify(userRepository, never()).deleteUserById(anyLong());
+        }
+
+        @Test
+        @DisplayName("deleteUser - Doit refuser la suppression du dernier administrateur")
+        void deleteUser_ShouldRejectLastAdmin() {
+            user.setRole(Role.ROLE_ADMIN);
+            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+            when(userRepository.countByRole(Role.ROLE_ADMIN)).thenReturn(1L);
+
+            assertThatThrownBy(() -> adminService.deleteUser(1L, "another-admin@sendme.com"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("dernier administrateur");
+
+            verify(userRepository, never()).deleteUserById(anyLong());
+        }
+
+        @Test
+        @DisplayName("deleteUser - Doit lever une exception si l'utilisateur n'existe pas")
+        void deleteUser_ShouldThrow_WhenNotFound() {
+            when(userRepository.findById(999L)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> adminService.deleteUser(999L, "admin@sendme.com"))
+                    .isInstanceOf(ResourceNotFoundException.class);
+
+            verify(userRepository, never()).deleteUserById(anyLong());
         }
     }
 }

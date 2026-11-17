@@ -5,6 +5,7 @@ import ibrahima.dickoya.sendme.enums.Role;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -111,4 +112,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("dateFrom") LocalDateTime dateFrom,
             @Param("dateTo") LocalDateTime dateTo,
             Pageable pageable);
+
+    /**
+     * Détache les filleuls d'un utilisateur (met referred_by_id à NULL)
+     * avant la suppression du compte, pour respecter la FK auto-référente.
+     */
+    @Modifying
+    @Query(value = "UPDATE users SET referred_by_id = NULL WHERE referred_by_id = :userId",
+            nativeQuery = true)
+    int clearReferralsByUserId(@Param("userId") Long userId);
+
+    /**
+     * Supprime définitivement un utilisateur.
+     * Les données liées doivent être supprimées avant (FK en RESTRICT).
+     */
+    @Modifying
+    @Query(value = "DELETE FROM users WHERE id = :userId", nativeQuery = true)
+    int deleteUserById(@Param("userId") Long userId);
 }
