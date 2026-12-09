@@ -144,11 +144,13 @@
   },
   "transactions": {
     "pageTitle": "All transactions",
+    "totalCount": "{{count}} total",
     "table": {
       "reference": "Reference",
       "channel": "Channel",
       "amountSent": "Amount sent",
       "amountReceived": "Amount received",
+      "fees": "Fees",
       "status": "Status",
       "date": "Date"
     },
@@ -156,8 +158,11 @@
       "title": "No transactions",
       "message": "No transactions match this filter."
     },
-    "export": {
-      "button": "Export to CSV"
+    "buttons": {
+      "exportCSV": "Export to CSV"
+    },
+    "toasts": {
+      "exported": "CSV export successful"
     }
   },
     "settings": {
