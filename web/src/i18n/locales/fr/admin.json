@@ -203,13 +203,13 @@
     "maintenance": {
       "title": "Notification de maintenance",
       "dateLabel": "Date et heure de la maintenance",
-      "datePlaceholder": "15 juin 2025 à 02:00",
-      "dateHint": "Format libre — repris tel quel dans l'email",
+      "dateHint": "La date doit être postérieure à maintenant",
       "durationLabel": "Durée estimée",
       "durationPlaceholder": "2 heures",
       "submitButton": "Envoyer la notification",
       "errors": {
-        "fieldsRequired": "Veuillez renseigner la date et la durée"
+        "fieldsRequired": "Veuillez renseigner la date et la durée",
+        "pastDate": "La date de la maintenance ne peut pas être antérieure à la date actuelle"
       },
       "toasts": {
         "success": "Notification de maintenance envoyée à tous les utilisateurs actifs"

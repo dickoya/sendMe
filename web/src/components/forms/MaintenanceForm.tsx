@@ -1,21 +1,33 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { format } from 'date-fns';
 import { Wrench, Calendar, Clock } from 'lucide-react';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import { adminService } from '@/services/adminService';
 import { useToast } from '@/store/notification/toastContext';
 import { getErrorMessage } from '@/lib/utils';
+import { formatDate } from '@/utils/formatDate';
+
+/**
+ * Valeur minimale sélectionnable pour un champ `datetime-local`
+ * (date et heure actuelles, à la minute près).
+ */
+function getMinDateTime(): string {
+    return format(new Date(), "yyyy-MM-dd'T'HH:mm");
+}
 
 /**
  * Formulaire d'envoi d'une notification de maintenance.
  *
  * Namespace "admin" (clés settings.maintenance.*).
  *
- * Limitation documentée : les champs `date` et `duration` sont en
- * texte libre, envoyés tels quels au backend pour l'email (toujours
- * en français). Si l'admin saisit en anglais ici, l'email résultant
- * mélangera FR/EN.
+ * La date est saisie via un champ `datetime-local` (sélecteur natif)
+ * et ne peut pas être antérieure à la date actuelle : l'attribut `min`
+ * bloque la sélection dans le calendrier et une validation explicite
+ * couvre la saisie manuelle. La date est ensuite formatée en français
+ * ("15 juin 2025 à 02:00") avant l'envoi, car l'email de maintenance
+ * est toujours rédigé en français.
  */
 function MaintenanceForm() {
     const { t } = useTranslation('admin');
@@ -34,9 +46,20 @@ function MaintenanceForm() {
             return;
         }
 
+        const maintenanceDate = new Date(date);
+        if (Number.isNaN(maintenanceDate.getTime())) {
+            setError(t('settings.maintenance.errors.fieldsRequired'));
+            return;
+        }
+
+        if (maintenanceDate.getTime() < Date.now()) {
+            setError(t('settings.maintenance.errors.pastDate'));
+            return;
+        }
+
         setIsSubmitting(true);
         try {
-            await adminService.sendMaintenanceNotification(date, duration);
+            await adminService.sendMaintenanceNotification(formatDate(date), duration.trim());
             showToast(t('settings.maintenance.toasts.success'), 'success');
             setDate('');
             setDuration('');
@@ -51,7 +74,9 @@ function MaintenanceForm() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <Input
                 label={t('settings.maintenance.dateLabel')}
-                placeholder={t('settings.maintenance.datePlaceholder')}
+                type="datetime-local"
+                step={60}
+                min={getMinDateTime()}
                 icon={<Calendar size={16} />}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
